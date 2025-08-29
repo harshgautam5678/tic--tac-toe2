@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tic‑Tac‑Toe — SPA</title>
+  <style>
+    :root{
+      --bg:#0f1724;        /* default: dark */
+      --card:#121a2a;
+      --muted:#9aa4b2;
+      --text:#e6edf6;
+      --accent:#60a5fa;
+      --accent-2:#34d399;
+      --danger:#f87171;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+      --cell: #1b2435;
+      --cell-border:#2a3550;
+      --win:#22c55e;
+      --draw:#eab308;
+    }
+
+    /* Light theme */
+    .theme-light{
+      --bg:#f6f7fb;
+      --card:#ffffff;
+      --muted:#667085;
+      --text:#0f1724;
+      --accent:#2563eb;
+      --accent-2:#059669;
+      --danger:#ef4444;
+      --shadow:0 10px 30px rgba(0,0,0,.1);
+      --cell:#f1f5f9;
+      --cell-border:#e2e8f0;
+      --win:#16a34a;
+      --draw:#b45309;
+    }
+
+    /* Neon/Synthwave */
+    .theme-neon{
+      --bg:#0b0b14;
+      --card:#131328;
+      --muted:#b3b3ff;
+      --text:#e9e9ff;
+      --accent:#ff4ecd;   /* pink */
+      --accent-2:#00e5ff; /* cyan */
+      --danger:#ff6363;
+      --shadow:0 10px 40px rgba(255, 78, 205, .25);
+      --cell:#1b1b38;
+      --cell-border:#2f2f5a;
+      --win:#00ffa3;
+      --draw:#ffd54a;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background:var(--bg);
+      color:var(--text);
+      display:flex;align-items:center;justify-content:center;
+      padding:20px;
+    }
+
+    .app{width:min(980px, 100%);}
+
+    .card{
+      background:var(--card); padding:24px; border-radius:20px; box-shadow:var(--shadow);
+      border:1px solid rgba(255,255,255,.05);
+    }
+
+    header{
+      display:flex; gap:16px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+      margin-bottom:16px
+    }
+
+    .title{font-size:clamp(20px, 2.6vw, 30px); font-weight:800; letter-spacing:.3px; display:flex; align-items:center; gap:12px}
+    .badge{font-size:12px; background:linear-gradient(90deg, var(--accent), var(--accent-2)); color:white; padding:6px 10px; border-radius:999px}
+
+    .controls{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+
+    .select, .button, .toggle{
+      appearance:none; outline:0; border:1px solid rgba(127,127,127,.25); background:transparent; color:var(--text);
+      padding:10px 12px; border-radius:12px; cursor:pointer; transition:transform .08s ease, background .25s ease, border-color .25s ease;
+    }
+    .select{min-width:150px}
+
+    .button.primary{background:var(--accent); color:#fff; border-color:transparent}
+    .button.ghost{background:transparent}
+    .button:active{transform:translateY(1px)}
+    .button[disabled]{opacity:.6; cursor:not-allowed}
+
+    .row{display:grid; grid-template-columns: 1fr; gap:16px}
+    @media (min-width: 860px){ .row{grid-template-columns: 2fr 1fr} }
+
+    .board-wrap{display:flex; align-items:center; justify-content:center}
+
+    .board{
+      --size: min(84vw, 520px);
+      width:var(--size); height:var(--size);
+      display:grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      gap:12px; padding:12px; background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.05)); border-radius:20px; border:1px solid var(--cell-border);
+    }
+
+    .cell{
+      background:var(--cell); border-radius:16px; display:grid; place-items:center;
+      font-size: clamp(38px, 8vw, 70px); font-weight:900; color:var(--text);
+      cursor:pointer; user-select:none; position:relative; border:1px solid var(--cell-border);
+      transition: transform .08s ease, background .25s ease, border-color .25s ease, box-shadow .25s ease;
+    }
+    .cell:hover{ transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.25) }
+    .cell.filled{cursor:not-allowed; opacity:.96}
+    .cell.win{ outline: 3px solid var(--win); box-shadow: 0 0 0 4px color-mix(in oklab, var(--win) 25%, transparent) }
+
+    .marker{
+      transform: scale(.7); opacity:0; filter: drop-shadow(0 6px 20px rgba(0,0,0,.2));
+      animation: pop .18s ease forwards
+    }
+    @keyframes pop{to{transform:scale(1); opacity:1}}
+
+    .status{
+      display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+      background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.05)); border:1px solid rgba(127,127,127,.2);
+      border-radius:16px; padding:12px 14px
+    }
+    .status .turn{display:flex; align-items:center; gap:8px; font-weight:700}
+    .dot{width:10px; height:10px; border-radius:999px; background:var(--accent)}
+    .turn.X .dot{ background: var(--accent) }
+    .turn.O .dot{ background: var(--accent-2) }
+
+    .stats{
+      display:grid; grid-template-columns: repeat(3,1fr); gap:10px
+    }
+    .stat{
+      text-align:center; background:var(--cell); border:1px solid var(--cell-border); border-radius:14px; padding:12px
+    }
+    .stat .label{font-size:12px; color:var(--muted)}
+    .stat .value{font-size:22px; font-weight:800}
+
+    .notice{ font-size:14px; color:var(--muted); margin-top:6px }
+
+    footer{margin-top:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px}
+
+    .sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <header>
+        <div class="title">Tic‑Tac‑Toe <span class="badge">Single‑Page App</span></div>
+        <div class="controls">
+          <select id="mode" class="select" aria-label="Game mode">
+            <option value="pvp">Two Players (Same Device)</option>
+            <option value="cpu">Single Player (vs CPU)</option>
+          </select>
+          <select id="difficulty" class="select" aria-label="CPU difficulty">
+            <option value="easy">CPU: Easy</option>
+            <option value="hard" selected>CPU: Hard</option>
+          </select>
+          <select id="theme" class="select" aria-label="Theme selector">
+            <option value="dark">Theme: Dark</option>
+            <option value="light">Theme: Light</option>
+            <option value="neon">Theme: Neon</option>
+          </select>
+          <button id="undo" class="button" title="Undo last move">Undo</button>
+          <button id="reset" class="button ghost" title="Restart round">Reset Round</button>
+          <button id="resetStats" class="button ghost" title="Reset statistics">Reset Stats</button>
+          <button id="sound" class="button primary" title="Toggle sound">Sound: On</button>
+        </div>
+      </header>
+
+      <div class="row">
+        <div>
+          <div class="status" role="status" aria-live="polite">
+            <div id="turn" class="turn X"><span class="dot"></span><span id="turnText">X's turn</span></div>
+            <div id="result" class="result"></div>
+          </div>
+          <div class="board-wrap" aria-label="Tic Tac Toe Board">
+            <div id="board" class="board" role="grid" aria-label="3 by 3 grid"></div>
+          </div>
+          <div class="notice">Tip: In CPU mode, Undo removes the last <strong>full turn</strong> (your move + CPU move).</div>
+        </div>
+
+        <aside>
+          <div class="stats">
+            <div class="stat">
+              <div class="label">X Wins</div>
+              <div id="xWins" class="value">0</div>
+            </div>
+            <div class="stat">
+              <div class="label">O Wins</div>
+              <div id="oWins" class="value">0</div>
+            </div>
+            <div class="stat">
+              <div class="label">Draws</div>
+              <div id="draws" class="value">0</div>
+            </div>
+          </div>
+          <p class="notice">Stats and theme are saved locally and persist across sessions.</p>
+        </aside>
+      </div>
+
+      <footer>
+        <div class="notice">Keyboard: use 1–9 to play (top‑left → bottom‑right), U to undo, R to reset.</div>
+        <div class="notice">Built with HTML, CSS, and JavaScript — no frameworks.</div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+  ;(() => {
+    // ====== Helpers: Storage & Audio ======
+    const store = {
+      get(key, def){ try{ return JSON.parse(localStorage.getItem(key)) ?? def } catch{ return def } },
+      set(key, val){ localStorage.setItem(key, JSON.stringify(val)) }
+    }
+
+    // Simple WebAudio beeps (no external files)
+    const audio = (() => {
+      let enabled = store.get('ttt:sound', true)
+      let ctx
+      const ensureCtx = () => { if(!ctx){ ctx = new (window.AudioContext || window.webkitAudioContext)() } }
+      const beep = (freq=440, dur=0.08, type='sine', gain=0.03) => {
+        if(!enabled) return
+        ensureCtx()
+        const o = ctx.createOscillator(); const g = ctx.createGain()
+        o.type = type; o.frequency.value = freq
+        g.gain.value = gain; o.connect(g); g.connect(ctx.destination)
+        o.start(); o.stop(ctx.currentTime + dur)
+      }
+      return {
+        get enabled(){ return enabled },
+        toggle(){ enabled = !enabled; store.set('ttt:sound', enabled); return enabled },
+        click(){ beep(520, .06, 'triangle', .04) },
+        win(){ beep(740, .15, 'sine', .05); setTimeout(()=>beep(940,.15,'sine',.05), 110) },
+        lose(){ beep(280, .18, 'sawtooth', .06) },
+        draw(){ beep(420, .12, 'square', .04) }
+      }
+    })()
+
+    // ====== Game State ======
+    const boardEl = document.getElementById('board')
+    const turnEl = document.getElementById('turn')
+    const turnText = document.getElementById('turnText')
+    const resultEl = document.getElementById('result')
+    const xWinsEl = document.getElementById('xWins')
+    const oWinsEl = document.getElementById('oWins')
+    const drawsEl = document.getElementById('draws')
+
+    const modeSel = document.getElementById('mode')
+    const diffSel = document.getElementById('difficulty')
+    const themeSel = document.getElementById('theme')
+    const undoBtn = document.getElementById('undo')
+    const resetBtn = document.getElementById('reset')
+    const resetStatsBtn = document.getElementById('resetStats')
+    const soundBtn = document.getElementById('sound')
+
+    const WINS = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ]
+
+    let state = {
+      board: Array(9).fill(null),
+      current: 'X',
+      over: false,
+      vsCPU: store.get('ttt:mode', 'pvp') === 'cpu',
+      difficulty: store.get('ttt:difficulty', 'hard'),
+      history: [], // stack of {idx, player}
+      cpuPlays: 'O'
+    }
+
+    let stats = store.get('ttt:stats', { X:0, O:0, D:0 })
+
+    // ====== UI Init ======
+    function setTheme(name){
+      document.body.classList.remove('theme-light','theme-neon')
+      if(name==='light') document.body.classList.add('theme-light')
+      else if(name==='neon') document.body.classList.add('theme-neon')
+      store.set('ttt:theme', name)
+    }
+
+    // Load persisted UI settings
+    themeSel.value = store.get('ttt:theme', 'dark'); setTheme(themeSel.value)
+    modeSel.value = state.vsCPU ? 'cpu' : 'pvp'
+    diffSel.value = state.difficulty
+    soundBtn.textContent = `Sound: ${audio.enabled? 'On':'Off'}`
+
+    function updateStatsUI(){ xWinsEl.textContent = stats.X; oWinsEl.textContent = stats.O; drawsEl.textContent = stats.D }
+    updateStatsUI()
+
+    // Render board cells
+    function drawBoard(){
+      boardEl.innerHTML = ''
+      for(let i=0;i<9;i++){
+        const cell = document.createElement('button')
+        cell.className = 'cell'
+        cell.setAttribute('role','gridcell')
+        cell.setAttribute('aria-label',`Cell ${i+1}`)
+        cell.dataset.idx = i
+        cell.addEventListener('click', onCellClick)
+        boardEl.appendChild(cell)
+      }
+    }
+
+    function setTurnUI(){
+      turnEl.classList.toggle('X', state.current==='X')
+      turnEl.classList.toggle('O', state.current==='O')
+      const vs = state.vsCPU ? (state.current===state.cpuPlays? ' (CPU)':' (You)') : ''
+      turnText.textContent = `${state.current}'s turn${vs}`
+    }
+
+    function place(i, player){
+      state.board[i] = player
+      state.history.push({ idx:i, player })
+      const cell = boardEl.children[i]
+      cell.classList.add('filled')
+      const mark = document.createElement('div')
+      mark.className = 'marker'
+      mark.textContent = player
+      cell.appendChild(mark)
+    }
+
+    function checkWin(brd){
+      for(const line of WINS){
+        const [a,b,c] = line
+        if(brd[a] && brd[a]===brd[b] && brd[a]===brd[c]) return { winner: brd[a], line }
+      }
+      if(brd.every(Boolean)) return { draw:true }
+      return null
+    }
+
+    function endGame(outcome){
+      state.over = true
+      if(outcome.winner){
+        resultEl.textContent = `${outcome.winner} wins!`
+        outcome.line.forEach(i=> boardEl.children[i].classList.add('win'))
+        if(outcome.winner==='X') stats.X++; else stats.O++
+        updateStatsUI(); store.set('ttt:stats', stats)
+        if(state.vsCPU){ outcome.winner===state.cpuPlays ? audio.lose() : audio.win() } else { audio.win() }
+      } else if(outcome.draw){
+        resultEl.textContent = `It's a draw.`
+        stats.D++; updateStatsUI(); store.set('ttt:stats', stats); audio.draw()
+      }
+    }
+
+    function nextPlayer(){ state.current = state.current==='X' ? 'O' : 'X'; setTurnUI() }
+
+    function onCellClick(e){
+      const i = +e.currentTarget.dataset.idx
+      if(state.over || state.board[i]) return
+      moveHuman(i)
+    }
+
+    function moveHuman(i){
+      place(i, state.current)
+      audio.click()
+      const out = checkWin(state.board)
+      if(out){ endGame(out); return }
+      nextPlayer()
+      if(state.vsCPU && state.current===state.cpuPlays){ cpuTurn() }
+    }
+
+    function cpuTurn(){
+      // Small delay for UX
+      setTimeout(()=>{
+        const i = (state.difficulty==='hard') ? bestMove(state.board, state.cpuPlays).idx : randomMove()
+        if(i==null) return // safety
+        place(i, state.cpuPlays)
+        const out = checkWin(state.board)
+        if(out){ endGame(out); return }
+        nextPlayer()
+      }, 280)
+    }
+
+    function randomMove(){
+      const empty = state.board.map((v,i)=> v? null:i).filter(v=>v!==null)
+      return empty.length? empty[Math.floor(Math.random()*empty.length)] : null
+    }
+
+    // Minimax for perfect play
+    function bestMove(brd, ai){
+      const hu = ai==='X'? 'O':'X'
+      function mm(board, player){
+        const out = checkWin(board)
+        if(out){
+          if(out.winner===ai) return { score: 10 }
+          if(out.winner===hu) return { score: -10 }
+          if(out.draw) return { score: 0 }
+        }
+        let best = { score: player===ai? -Infinity: Infinity, idx: null }
+        for(let i=0;i<9;i++) if(!board[i]){
+          board[i]=player
+          const res = mm(board, player===ai? hu: ai)
+          board[i]=null
+          if(player===ai){
+            if(res.score>best.score){ best={ score: res.score-1, idx:i } }
+          } else {
+            if(res.score<best.score){ best={ score: res.score+1, idx:i } }
+          }
+        }
+        return best
+      }
+      return mm([...brd], ai)
+    }
+
+    function resetRound(keepPlayer=false){
+      state.board = Array(9).fill(null)
+      state.over = false
+      resultEl.textContent = ''
+      state.history = []
+      for(const c of boardEl.children){ c.innerHTML=''; c.className='cell' }
+      if(!keepPlayer) state.current = 'X'
+      setTurnUI()
+      if(state.vsCPU && state.current===state.cpuPlays){ cpuTurn() }
+    }
+
+    function undo(){
+      if(state.history.length===0 || state.over) return
+      if(state.vsCPU){
+        // Undo a full turn: CPU (if last) + Human
+        const step = () => {
+          const last = state.history.pop(); if(!last) return false
+          state.board[last.idx]=null
+          const cell = boardEl.children[last.idx]; cell.innerHTML=''; cell.className='cell'
+          state.over = false; resultEl.textContent=''
+          state.current = last.player // will be toggled below
+          return true
+        }
+        // Remove last move
+        if(!step()) return
+        // If that was CPU move, also remove human move
+        if(state.current===state.cpuPlays){ if(!step()) return }
+        // Set to the correct player's turn
+        nextPlayer()
+      } else {
+        // PvP: undo single move
+        const last = state.history.pop(); if(!last) return
+        state.board[last.idx]=null
+        const cell = boardEl.children[last.idx]; cell.innerHTML=''; cell.className='cell'
+        state.over = false; resultEl.textContent=''
+        state.current = last.player; // it was this player's move; switch to them
+      }
+      setTurnUI()
+    }
+
+    // ====== Events ======
+    themeSel.addEventListener('change', e=>{ setTheme(e.target.value) })
+    modeSel.addEventListener('change', e=>{
+      state.vsCPU = e.target.value==='cpu'; store.set('ttt:mode', e.target.value)
+      resetRound()
+    })
+    diffSel.addEventListener('change', e=>{ state.difficulty = e.target.value; store.set('ttt:difficulty', state.difficulty); resetRound() })
+    undoBtn.addEventListener('click', undo)
+    resetBtn.addEventListener('click', () => {
+  // reset the round
+  resetRound();
+
+  // optional: always start with X after reset
+  state.current = 'X';
+  setTurnUI();
+
+  // clear any result message
+  resultEl.textContent = '';
+
+  // give a small reset sound feedback
+  audio.click();
+});
+
+    resetStatsBtn.addEventListener('click', ()=>{ stats={X:0,O:0,D:0}; store.set('ttt:stats', stats); updateStatsUI() })
+    soundBtn.addEventListener('click', ()=>{ const on = audio.toggle(); soundBtn.textContent = `Sound: ${on? 'On':'Off'}` })
+
+    window.addEventListener('keydown', (e)=>{
+      if(e.key>='1' && e.key<='9'){
+        const i = +e.key - 1
+        if(!state.over && !state.board[i]) moveHuman(i)
+      } else if(e.key==='u' || e.key==='U'){ undo() }
+      else if(e.key==='r' || e.key==='R'){ resetRound() }
+    })
+
+    // ====== Boot ======
+    drawBoard()
+    setTurnUI()
+
+    // If last chosen theme exists
+    const t = store.get('ttt:theme', 'dark'); setTheme(t); themeSel.value=t
+  })()
+  </script>
+</body>
+</html>
